@@ -1,6 +1,22 @@
-# 3 号接手入口 · 推理契约 1.0 与 1.1
+# RadLoop 影迹 · AI 推理
 
-完整仓库开工前先做[阶段 0 功能设计自检](../docs/team/03-preflight.md)。仅持独立推理包时可继续离线契约验证，四端权限与基线差异须在完整仓库复核。
+从影像文字报告提取随访建议、原文引文和对目标的评价候选。医生判断证据并决定是否结案。模块不读影像、不连接业务数据库，不包含模型权重或本机配置。
+
+[后端与联调](https://github.com/RadLoop-Team/backend) · [四端前端](https://github.com/RadLoop-Team/frontend) · [原仓历史](https://github.com/sailtflores400-web/RadLoop/tree/93176eaca90788ae7c66d5c6ba8351510996028f/inference) · [MIT](LICENSE.md)
+
+## 独立开发
+
+在一个新的父目录执行以下命令，保留子目录名 inference。后续命令均从父目录运行。如果已经递归克隆 backend，直接在其根目录使用现有的 inference 子模块，跳过克隆。
+
+```bash
+git clone https://github.com/RadLoop-Team/inference.git inference
+```
+
+本仓的 PR 运行离线契约、回环测试和生成文件检查。更新 Worker 配套版本时，请在 backend 提交[联调 PR](https://github.com/RadLoop-Team/backend/blob/main/docs/team/README.md)。线上模型验证与离线样例分开记录。
+
+## 推理契约 1.0 与 1.1
+
+完整仓库开工前先做[阶段 0 功能设计自检](https://github.com/RadLoop-Team/backend/blob/main/docs/team/03-preflight.md)。仅持独立推理包时可继续离线契约验证，四端权限与基线差异须在完整仓库复核。
 
 从包含整个 `inference/` 的干净副本根目录开始。只用虚构资料。Python 3.11，运行时仅 Pydantic 及其依赖，测试用标准库。已有依赖可跳过创建和安装，仍要激活对应环境。check.sh 使用当前 PATH 中的 python，遇到缺少 pydantic 先检查是否已激活虚拟环境。不需要任何数据库配置、前端、API、Worker、模型或其他业务服务。
 
@@ -32,11 +48,11 @@ python -m inference one inference/examples/inputs/evaluation.json
 
 - 本次评价或局部更正放在 `candidates`，新建议独立放入 `recommendations`，补充件撤销父版建议另列 `withdrawals`。三者可各自为空。所有列表均空才是 `not_mentioned`。
 - 补充与撤销的 `replaces` 只能指向直接父版。1.1 的所有目标必须逐字等于请求目标，业务侧仍要核实原句、目标标识和轮次。原件 schedule 保留多目标，跨日期身份由医生核实。
-- 使用与任务匹配的版本，错配返回 PROMPT_VERSION_MISMATCH。旧样例 batch.jsonl 用于 1.0 回归。v7 的三类请求可从[留出输入](../docs/phase3-evaluation/inputs.json)按键单独取出，实测方法见下文。
+- 使用与任务匹配的版本，错配返回 PROMPT_VERSION_MISMATCH。旧样例 batch.jsonl 用于 1.0 回归。v7 的三类请求可从[留出输入](https://github.com/RadLoop-Team/backend/blob/main/docs/phase3-evaluation/inputs.json)按键单独取出，实测方法见下文。
 
 ## 从干净副本到真实 Worker
 
-在完整工程内，后端 [inference_input](../backend/services/inference_input.py) 只为检查已知档案标识而对标识和正文两侧做 Unicode NFKC 归一化。命中时保留院内原件，作业记为 `IDENTIFIER_IN_TEXT`，不持久化请求正文、不向提供方发起推理。正常原件不改写，逐字引文仍按原始码点定位。此防护无法识别任意自由文本中的全部个人信息，演练只用虚构资料。正反例见 [Worker 回归](../backend/tests/test_worker_recovery.py)。
+在完整工程内，后端 [inference_input](https://github.com/RadLoop-Team/backend/blob/main/backend/services/inference_input.py) 只为检查已知档案标识而对标识和正文两侧做 Unicode NFKC 归一化。命中时保留院内原件，作业记为 `IDENTIFIER_IN_TEXT`，不持久化请求正文、不向提供方发起推理。正常原件不改写，逐字引文仍按原始码点定位。此防护无法识别任意自由文本中的全部个人信息，演练只用虚构资料。正反例见 [Worker 回归](https://github.com/RadLoop-Team/backend/blob/main/backend/tests/test_worker_recovery.py)。
 
 先在含本地变更的 Git 工作区根目录运行。若尚无依赖，可在上文虚拟环境中额外安装 `backend/requirements.txt`。以下各条独立执行，完整联调另需可用 Docker 和 PostgreSQL 16 Alpine 镜像。只运行第一条不启动任何业务服务。
 
@@ -48,11 +64,11 @@ python -m scripts.handoff
 
 第一条复制已跟踪源码与待交付新增源码到临时目录，排除凭据、缓存和本机配置，从副本实际导入 inference。最后一条在同一副本继续联调。可带 `--destination /tmp/radloop-team-copy` 保留一个仓库外的全新目录，已存在时拒绝覆盖。收到完整源码 ZIP 后在解压根目录运行 `python -B -m scripts.handoff --verify-copy`，无需 Git。仅验证推理可同时指定 `--standalone`。也可直接运行 `sh inference/check.sh` 和开头的单条、批量命令，或运行第二条。准备和接收共用相同 Python 依赖。独立运行无需下载前端依赖。
 
-首个 HTTP 边界在 tests/http_server.py，替换实现为 tests/replacement.py 的 WSGI 回环服务，tests/test_replacement.py 验证三类、空、多条、错误输入输出、超时和限流。backend/tests/test_handoff.py 只替换临时 TOML 的 provider 与 endpoint，调用同一个 backend/worker.py，连隔离 PostgreSQL 和 API 签收独立报告、发现有原文依据的事项、医生登记发布、护士接办、患者回执，并重启 API 与 Worker 复查。换提供方不改表、授权、业务核对、医生决定或页面。失败先按 JSON 错误码及 job_attempt 阶段排查。真实模型结果单列于[阶段三报告](../docs/phase3-evaluation/index.html)。
+首个 HTTP 边界在 tests/http_server.py，替换实现为 tests/replacement.py 的 WSGI 回环服务，tests/test_replacement.py 验证三类、空、多条、错误输入输出、超时和限流。backend/tests/test_handoff.py 只替换临时 TOML 的 provider 与 endpoint，调用同一个 backend/worker.py，连隔离 PostgreSQL 和 API 签收独立报告、发现有原文依据的事项、医生登记发布、护士接办、患者回执，并重启 API 与 Worker 复查。换提供方不改表、授权、业务核对、医生决定或页面。失败先按 JSON 错误码及 job_attempt 阶段排查。真实模型结果单列于[阶段三报告](https://github.com/RadLoop-Team/backend/blob/main/docs/phase3-evaluation/index.html)。
 
 ## 第三阶段工作界面
 
-在完整仓库按[团队基线](../docs/team/README.md)从 `main` 开展新任务。原 `feature/phase3-sglang` 分支保留供追溯，首次开工起点见[阶段记录](../docs/phase3.md)。只收到独立 ZIP 时，解压后进入包含 inference/ 的目录，先看本文件，在已激活环境运行 `sh inference/check.sh`（解压未保留执行位时也适用）。此包无需 Git。联调需另取完整仓库，不能在独立 ZIP 里启动 Worker。
+在完整仓库按[团队基线](https://github.com/RadLoop-Team/backend/blob/main/docs/team/README.md)从 `main` 开展新任务。原 `feature/phase3-sglang` 分支保留供追溯，首次开工起点见[阶段记录](https://github.com/RadLoop-Team/backend/blob/main/docs/phase3.md)。只收到独立 ZIP 时，解压后进入包含 inference/ 的目录，先看本文件，在已激活环境运行 `sh inference/check.sh`（解压未保留执行位时也适用）。此包无需 Git。联调需另取完整仓库，不能在独立 ZIP 里启动 Worker。
 
 |kind|标准请求和候选响应|适配重点|
 |---|---|---|
@@ -86,7 +102,7 @@ max_output = 64000
 1. 在激活 Python 环境的仓库根目录执行 `sh inference/check.sh` 及 `python -m scripts.handoff`。前者只用合成数据和本地测试服务器，后者另需隔离 PostgreSQL，分别验证旧协议和模拟 Chat Completions 的实际 Worker 流程。
 2. 部署后先核对服务名、回环地址、模型上下文长度和 [SGLang 结构化输出](https://github.com/sgl-project/sgl-project.github.io/blob/main/markdown/advanced_features/structured_outputs.md) 支持。仅用项目虚构样例执行 `python -m inference one inference/examples/inputs/schedule.json --config /path/to/local.toml`，再在完整仓库根目录运行下方实测命令。确认三类输出逐字定位后才配置同一份 API 和 Worker 本地配置。
 3. 系统消息只包含任务指令和必要的局部编号、版次，原文以独立用户 JSON 传入。请求显式传入 `chat_template_kwargs.enable_thinking=false`。每个 kind 由原有结果类型生成 JSON Schema。为兼容本机 XGrammar，仅在生成阶段对带长度限制的字符串省去 `NON_BLANK` 正则，保留长度和文档编号等其他约束。返回内容仍按请求版本完整校验契约（包括空白和空字符）、引文、父版和范围。只接受单条完整的 assistant 文本。截断、工具调用、无正文和非法结构均按失败处理，不转为空候选。输入限额按原请求计算，模型输出按解包后字节计，外层响应另设读取上限。重试只归调用方负责。
-4. 当前协议样本覆盖 schedule、evaluation、addendum、空候选、错误引文、截断、限流、超时与大小限制。本机 DaisyRose-27B-NVFP4 已通过三类非流式请求的协议验证。引文定位成功仅表示可以在原文找到相应内容，业务语义仍需单独复核。性能与业务演练以[第三阶段记录](../docs/phase3.md)为准。
+4. 当前协议样本覆盖 schedule、evaluation、addendum、空候选、错误引文、截断、限流、超时与大小限制。本机 DaisyRose-27B-NVFP4 已通过三类非流式请求的协议验证。引文定位成功仅表示可以在原文找到相应内容，业务语义仍需单独复核。性能与业务演练以[第三阶段记录](https://github.com/RadLoop-Team/backend/blob/main/docs/phase3.md)为准。
 
 在完整仓库中重放冻结的 36 例，第二条另需正在运行的本机 SGLang 及上方配置。实测只逐例发送 inputs 中的请求，使用正式适配器，每份请求一次，不自动重试。响应文件采用独占创建。脚本输出原始判据与程序拦截明细，仍须逐条核对引文的语义与作用范围。
 
