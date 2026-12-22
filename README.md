@@ -1,4 +1,4 @@
-# RadLoop 影迹 · AI 推理
+# <img src="https://raw.githubusercontent.com/RadLoop-Team/frontend/07725a5529ca748312fd0082750c2959c4833073/public/logo.svg" width="40" height="40" align="absmiddle" alt=""> RadLoop 影迹 · AI 推理
 
 从影像报告文字中提取复查建议、目标病灶的评价和补充更正，返回候选及可定位的原句。本仓维护推理契约、引文校验、SGLang 适配器与离线样例。推理模块不读片、不接业务库，医生复核证据并决定是否结案。
 
