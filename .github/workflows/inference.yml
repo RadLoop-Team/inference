@@ -20,7 +20,8 @@ jobs:
           python-version: '3.11'
           cache: pip
           cache-dependency-path: inference/requirements.txt
-      - run: python -m pip install -r inference/requirements.txt
+      - run: python -m pip install -e ./inference
+      - run: cd "$RUNNER_TEMP" && python -c "import inference.provider"
       - run: python -m pip check
       - run: sh inference/check.sh
       - run: python -m inference one inference/examples/inputs/schedule.json --config inference/examples/fixture.toml

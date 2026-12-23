@@ -45,7 +45,11 @@ with patch("socket.socket.connect", side_effect=AssertionError):
         subprocess.run(
             [sys.executable, "-c", code],
             cwd=ROOT.parent,
-            env={"PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1"},
+            env={
+                **({"SYSTEMROOT": os.environ["SYSTEMROOT"]} if os.name == "nt" else {}),
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONNOUSERSITE": "1",
+            },
             check=True,
         )
         with patch("socket.socket.connect", side_effect=AssertionError):

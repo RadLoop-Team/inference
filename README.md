@@ -12,14 +12,14 @@
 git clone https://github.com/RadLoop-Team/inference.git inference
 python3.11 -m venv .venv
 . .venv/bin/activate
-python -m pip install -r inference/requirements.txt
+python -m pip install -e ./inference
 sh inference/check.sh
 python -m inference one inference/examples/inputs/schedule.json --config inference/examples/fixture.toml
 ```
 
 最后一条使用配对的固定响应，预期返回 `ok: true`、`status: located` 和原句位置。PR 的 CI 验证离线契约、回环服务与生成的 Schema。真实模型需[另行配置和验证](#本机-sglang-适配与验收)。
 
-**联调 Worker**　按 [backend 快速开始](https://github.com/RadLoop-Team/backend#快速开始)递归克隆，在 backend 根目录使用固定的 `inference/` 子模块。独立克隆的修改不会自动生效。如需更新，待推理 PR 通过 CI 并合入 `main`，再按[联动修改](https://github.com/RadLoop-Team/backend/blob/main/docs/team/README.md#联动修改)提 backend PR。
+**联调 Worker**　按 [backend 快速开始](https://github.com/RadLoop-Team/backend#快速开始)平级克隆三仓。在 backend 根目录执行 `python -m pip install -e ../inference -r requirements-dev.txt`，重启 Worker 即可加载本地修改。如需更新，待推理 PR 通过 CI 并合入 `main`，再按[联动修改](https://github.com/RadLoop-Team/backend/blob/main/docs/team/README.md#联动修改)提 backend PR。
 
 ## 推理契约 1.0 与 1.1
 
@@ -54,7 +54,7 @@ python -m inference one inference/examples/inputs/evaluation.json
 
 在完整工程内，后端 [inference_input](https://github.com/RadLoop-Team/backend/blob/main/backend/services/inference_input.py) 只为检查已知档案标识而对标识和正文两侧做 Unicode NFKC 归一化。命中时保留院内原件，作业记为 `IDENTIFIER_IN_TEXT`，不持久化请求正文、不向提供方发起推理。正常原件不改写，逐字引文仍按原始码点定位。此防护无法识别任意自由文本中的全部个人信息，演练只用虚构资料。正反例见 [Worker 回归](https://github.com/RadLoop-Team/backend/blob/main/backend/tests/test_worker_recovery.py)。
 
-以下命令须在递归克隆的 backend 根目录运行，确保子模块与已暂存的引用一致。先激活已安装 `backend/requirements.txt` 的虚拟环境。以下各条独立执行，完整联调另需可用 Docker 和 PostgreSQL 16 Alpine 镜像。只运行第一条不启动任何业务服务。
+以下命令须在backend 仓库根目录运行，交接前用 `python -m scripts.pins` 核对平级仓库版本。先激活已安装开发依赖 的虚拟环境。以下各条独立执行，完整联调另需可用 Docker 和 PostgreSQL 16 Alpine 镜像。只运行第一条不启动任何业务服务。
 
 ```bash
 python -m scripts.handoff --standalone
@@ -62,7 +62,7 @@ python -m pytest -q backend/tests/test_handoff.py
 python -m scripts.handoff
 ```
 
-第一条复制已跟踪源码与待交付新增源码到临时目录，排除凭据、缓存和本机配置，从副本实际导入 inference。最后一条在同一副本继续联调。可带 `--destination /tmp/radloop-team-copy` 保留一个仓库外的全新目录，已存在时拒绝覆盖。收到由交接脚本准备、已含两个子模块的源码 ZIP 后在解压根目录运行 `python -B -m scripts.handoff --verify-copy`，无需 Git。仅验证推理可同时指定 `--standalone`。也可直接运行 `sh inference/check.sh` 和开头的单条、批量命令，或运行第二条。准备和接收共用相同 Python 依赖。独立运行无需下载前端依赖。
+第一条复制已跟踪源码与待交付新增源码到临时目录，排除凭据、缓存和本机配置，从副本实际导入 inference。最后一条在同一副本继续联调。可带 `--destination /tmp/radloop-team-copy` 保留一个仓库外的全新目录，已存在时拒绝覆盖。收到由交接脚本准备、包含三个平级目录的源码 ZIP 后在解压后的 backend 目录运行 `python -B -m scripts.handoff --verify-copy`，无需 Git。仅验证推理可同时指定 `--standalone`。也可回到三仓父目录运行 `sh inference/check.sh` 和开头的单条、批量命令，或运行第二条。准备和接收共用相同 Python 依赖。独立运行无需下载前端依赖。
 
 首个 HTTP 边界在 tests/http_server.py，替换实现为 tests/replacement.py 的 WSGI 回环服务，tests/test_replacement.py 验证三类、空、多条、错误输入输出、超时和限流。backend/tests/test_handoff.py 只替换临时 TOML 的 provider 与 endpoint，调用同一个 backend/worker.py，连隔离 PostgreSQL 和 API 签收独立报告、发现有原文依据的事项、医生登记发布、护士接办、患者回执，并重启 API 与 Worker 复查。换提供方不改表、授权、业务核对、医生决定或页面。失败先按 JSON 错误码及 job_attempt 阶段排查。真实模型结果单列于[阶段三报告](https://github.com/RadLoop-Team/backend/blob/main/docs/phase3-evaluation/index.html)。
 
