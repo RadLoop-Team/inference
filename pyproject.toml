@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 dynamic = ["dependencies"]
 
 [tool.setuptools]
-packages = ["inference"]
+packages = ["inference", "inference.evaluation"]
 package-dir = {inference = "."}
 
 [tool.setuptools.dynamic]

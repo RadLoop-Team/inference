@@ -4,6 +4,10 @@
 
 **[三仓协作与版本更新](https://github.com/RadLoop-Team/backend/blob/main/docs/team/README.md)** · [后端与联调](https://github.com/RadLoop-Team/backend#快速开始) · [四端前端](https://github.com/RadLoop-Team/frontend) · [原仓历史](https://github.com/sailtflores400-web/RadLoop/tree/93176eaca90788ae7c66d5c6ba8351510996028f/inference) · [MIT](LICENSE.md)
 
+## 离线行为评测
+
+[evaluation](evaluation/) 只处理虚构样本，提供错误分类、筛选、配对样本生成与离线报告。联调时从 backend 根目录运行 `python -m pip install -e ../inference -r requirements-dev.txt`，再执行 `python -m scripts.phase5_eval`。详见[第五阶段复现与验收](https://github.com/RadLoop-Team/backend/blob/main/docs/phase5-behavior-evaluation.md)。推理服务不加载评测数据。
+
 ## 独立开发
 
 本仓公开。使用 Python 3.11，在新目录运行以下命令。保留目录名 `inference`，**全程在它的父目录执行**。离线演练只用虚构资料，无需前端、数据库、GPU 或模型权重。
